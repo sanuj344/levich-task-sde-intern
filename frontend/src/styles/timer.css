@@ -11,6 +11,8 @@
   background: #e3f2fd;
   border-radius: 8px;
   transition: all 0.3s ease;
+  position: relative;
+  display: inline-block;
 }
 
 /* Urgent state - less than 1 minute */
@@ -31,4 +33,27 @@
 
 .timer.urgent {
   animation: urgentPulse 1s ease-in-out infinite;
+}
+
+/* Not synced state - shows hourglass */
+.timer.not-synced {
+  opacity: 0.7;
+  background-color: #fff3e0;
+}
+
+.sync-indicator {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  font-size: 14px;
+  animation: rotate 2s linear infinite;
+}
+
+@keyframes rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }

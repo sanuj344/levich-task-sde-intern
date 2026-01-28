@@ -1,9 +1,13 @@
 /**
  * BidHandler - Socket.io event handlers for real-time bidding
  * Manages BID_PLACED events and broadcasts UPDATE_BID to all clients
+ * Sends periodic SERVER_TIME updates for client synchronization
  */
 
 const auctionService = require('../services/auctionService');
+
+const SYNC_INTERVAL = 5000; // Send time sync every 5 seconds
+let timeSyncInterval = null;
 
 /**
  * Register all socket event handlers
@@ -101,6 +105,35 @@ function registerBidHandlers(io) {
       console.log(`❌ User ${socket.id} disconnected`);
     });
   });
+
+  // Start periodic time sync to all connected clients
+  startTimeSyncBroadcast(io);
 }
 
-module.exports = { registerBidHandlers };
+/**
+ * Start broadcasting server time to all clients periodically
+ * This keeps client clocks synced and detects any drift
+ * @param {SocketIO} io - Socket.io instance
+ */
+function startTimeSyncBroadcast(io) {
+  if (timeSyncInterval) clearInterval(timeSyncInterval);
+
+  timeSyncInterval = setInterval(() => {
+    const timestamp = auctionService.getServerTime();
+    io.emit('SERVER_TIME', { timestamp });
+  }, SYNC_INTERVAL);
+
+  console.log(`⏱️  Time sync broadcast started (every ${SYNC_INTERVAL}ms)`);
+}
+
+/**
+ * Stop time sync broadcast (for cleanup)
+ */
+function stopTimeSyncBroadcast() {
+  if (timeSyncInterval) {
+    clearInterval(timeSyncInterval);
+    timeSyncInterval = null;
+  }
+}
+
+module.exports = { registerBidHandlers, stopTimeSyncBroadcast };

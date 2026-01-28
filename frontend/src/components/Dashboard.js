@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import AuctionCard from './AuctionCard';
 import socketService from '../services/socketService';
+import clientTimeService from '../services/clientTimeService';
 import '../styles/dashboard.css';
 
 /**
  * Dashboard Component - Main auction grid display
  * Fetches items from backend and displays them
  * Handles real-time updates via Socket.io
+ * Manages server time synchronization to prevent cheating
  */
 function Dashboard() {
   const [items, setItems] = useState([]);
@@ -15,6 +17,7 @@ function Dashboard() {
   const [serverTime, setServerTime] = useState(null);
   const [userBidding, setUserBidding] = useState(false);
   const [userBidStatus, setUserBidStatus] = useState({});
+  const [isSynced, setIsSynced] = useState(false);
 
   // Fetch items from backend on mount
   useEffect(() => {
@@ -35,6 +38,11 @@ function Dashboard() {
 
         setItems(itemsData.items || []);
         setServerTime(timeData.timestamp);
+
+        // Sync client time with server immediately
+        clientTimeService.syncWithServer(timeData.timestamp);
+        setIsSynced(true);
+
         setError(null);
 
         // Connect to Socket.io
@@ -51,7 +59,17 @@ function Dashboard() {
 
     return () => {
       socketService.disconnect();
+      clientTimeService.reset();
     };
+  }, []);
+
+  // Subscribe to time sync changes
+  useEffect(() => {
+    const handleTimeSync = (syncStatus) => {
+      setIsSynced(syncStatus.isSynced);
+    };
+
+    clientTimeService.subscribe(handleTimeSync);
   }, []);
 
   // Subscribe to real-time socket events
@@ -141,7 +159,11 @@ function Dashboard() {
         <h1>🏆 Live Auction</h1>
         <p className="subtitle">Real-time bidding platform</p>
         {serverTime && (
-          <p className="server-time">Server synced • {new Date(serverTime).toLocaleTimeString()}</p>
+          <div className="sync-status">
+            <p className="server-time">
+              {isSynced ? '✅ Time Synced' : '⏳ Syncing...'} • {new Date(serverTime).toLocaleTimeString()}
+            </p>
+          </div>
         )}
       </div>
 

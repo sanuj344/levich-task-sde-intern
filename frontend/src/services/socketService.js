@@ -1,14 +1,17 @@
 import io from 'socket.io-client';
+import clientTimeService from './clientTimeService';
 
 /**
  * SocketService - Manages WebSocket communication with backend
  * Handles bid placement and real-time updates
+ * Integrates with ClientTimeService for time sync
  */
 
 class SocketService {
   constructor() {
     this.socket = null;
     this.listeners = {};
+    this.timeSyncInterval = null;
   }
 
   /**
@@ -34,6 +37,8 @@ class SocketService {
 
         this.socket.on('disconnect', () => {
           console.log('❌ Disconnected from Socket.io server');
+          clientTimeService.reset();
+          clearInterval(this.timeSyncInterval);
         });
 
         this.socket.on('connect_error', (error) => {
@@ -54,8 +59,9 @@ class SocketService {
    * These will trigger callbacks registered via subscribe()
    */
   setupListeners() {
-    // Server time sync
+    // Server time sync - Sent on connection and periodically
     this.socket.on('SERVER_TIME', (data) => {
+      clientTimeService.syncWithServer(data.timestamp);
       this.triggerCallback('SERVER_TIME', data);
     });
 
@@ -169,6 +175,7 @@ class SocketService {
       this.socket.disconnect();
       this.socket = null;
     }
+    clearInterval(this.timeSyncInterval);
   }
 
   /**
