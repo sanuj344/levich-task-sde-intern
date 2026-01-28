@@ -1,16 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import AuctionCard from './AuctionCard';
+import socketService from '../services/socketService';
 import '../styles/dashboard.css';
 
 /**
  * Dashboard Component - Main auction grid display
  * Fetches items from backend and displays them
+ * Handles real-time updates via Socket.io
  */
 function Dashboard() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [serverTime, setServerTime] = useState(null);
+  const [userBidding, setUserBidding] = useState(false);
+  const [userBidStatus, setUserBidStatus] = useState({});
 
   // Fetch items from backend on mount
   useEffect(() => {
@@ -32,6 +36,9 @@ function Dashboard() {
         setItems(itemsData.items || []);
         setServerTime(timeData.timestamp);
         setError(null);
+
+        // Connect to Socket.io
+        await socketService.connect(apiUrl);
       } catch (err) {
         console.error('Error fetching items:', err);
         setError(err.message);
@@ -41,11 +48,83 @@ function Dashboard() {
     };
 
     fetchItems();
+
+    return () => {
+      socketService.disconnect();
+    };
+  }, []);
+
+  // Subscribe to real-time socket events
+  useEffect(() => {
+    // Handle bid updates
+    const handleUpdateBid = (data) => {
+      setItems(prevItems =>
+        prevItems.map(item =>
+          item.id === data.itemId
+            ? {
+              ...item,
+              currentBid: data.currentBid,
+              highestBidder: data.highestBidder
+            }
+            : item
+        )
+      );
+    };
+
+    // Handle bid rejection
+    const handleBidRejected = (data) => {
+      setUserBidStatus(prev => ({
+        ...prev,
+        [data.itemId]: {
+          status: 'rejected',
+          message: data.message,
+          timestamp: Date.now()
+        }
+      }));
+      setUserBidding(false);
+    };
+
+    // Handle bid acceptance
+    const handleBidAccepted = (data) => {
+      setUserBidStatus(prev => ({
+        ...prev,
+        [data.itemId]: {
+          status: 'accepted',
+          message: data.message,
+          timestamp: Date.now()
+        }
+      }));
+      setUserBidding(false);
+    };
+
+    // Handle server time sync
+    const handleServerTime = (data) => {
+      setServerTime(data.timestamp);
+    };
+
+    // Handle item state updates
+    const handleItemState = (data) => {
+      setItems(data.items || []);
+    };
+
+    socketService.subscribe('UPDATE_BID', handleUpdateBid);
+    socketService.subscribe('BID_REJECTED', handleBidRejected);
+    socketService.subscribe('BID_ACCEPTED', handleBidAccepted);
+    socketService.subscribe('SERVER_TIME', handleServerTime);
+    socketService.subscribe('ITEM_STATE', handleItemState);
+
+    return () => {
+      socketService.unsubscribe('UPDATE_BID', handleUpdateBid);
+      socketService.unsubscribe('BID_REJECTED', handleBidRejected);
+      socketService.unsubscribe('BID_ACCEPTED', handleBidAccepted);
+      socketService.unsubscribe('SERVER_TIME', handleServerTime);
+      socketService.unsubscribe('ITEM_STATE', handleItemState);
+    };
   }, []);
 
   const handleBid = (bidData) => {
-    console.log('Bid placed:', bidData);
-    // Will be connected to Socket.io in Phase 4
+    setUserBidding(true);
+    socketService.placeBid(bidData.itemId, bidData.bidAmount, bidData.userId);
   };
 
   if (loading) {
@@ -79,7 +158,8 @@ function Dashboard() {
             auctionEndTime={item.auctionEndTime}
             isActive={item.isActive}
             onBid={handleBid}
-            isLoading={false}
+            isLoading={userBidding}
+            bidStatus={userBidStatus[item.id]}
           />
         ))}
       </div>

@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Timer from './Timer';
 import '../styles/auctionCard.css';
 
 /**
  * AuctionCard Component - Displays individual auction item
  * Shows title, price, countdown, and bid button
+ * Handles real-time bid updates and status feedback
  */
 function AuctionCard({
   id,
@@ -16,10 +17,29 @@ function AuctionCard({
   auctionEndTime,
   isActive,
   onBid,
-  isLoading
+  isLoading,
+  bidStatus
 }) {
   const [bidAmount, setBidAmount] = useState(currentBid + 10);
   const [recentFlash, setRecentFlash] = useState(false);
+  const [lastBidStatus, setLastBidStatus] = useState(null);
+
+  // Update bid amount when currentBid changes
+  useEffect(() => {
+    setBidAmount(currentBid + 10);
+  }, [currentBid]);
+
+  // Handle bid status feedback
+  useEffect(() => {
+    if (bidStatus) {
+      setLastBidStatus(bidStatus);
+      // Clear status after 3 seconds
+      const timer = setTimeout(() => {
+        setLastBidStatus(null);
+      }, 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [bidStatus]);
 
   // Flash animation when bid updates
   const triggerFlash = () => {
@@ -29,19 +49,24 @@ function AuctionCard({
 
   const handleBidClick = () => {
     if (bidAmount > currentBid && isActive) {
+      triggerFlash();
       onBid({
         itemId: id,
         bidAmount: Math.round(bidAmount),
         userId: `user-${Math.random().toString(36).substr(2, 9)}`
       });
-      triggerFlash();
-      // Update bid amount suggestion for next bid
-      setBidAmount(currentBid + 10);
     }
   };
 
   const handleTimerExpire = () => {
     console.log(`Auction ended for ${id}`);
+  };
+
+  // Determine status color
+  const getStatusColor = () => {
+    if (lastBidStatus?.status === 'accepted') return 'accepted';
+    if (lastBidStatus?.status === 'rejected') return 'rejected';
+    return '';
   };
 
   return (
@@ -66,7 +91,7 @@ function AuctionCard({
             <span className="label">Starting:</span>
             <span className="value">${startingPrice}</span>
           </div>
-          <div className="price-row current-bid">
+          <div className={`price-row current-bid ${getStatusColor()}`}>
             <span className="label">Current Bid:</span>
             <span className="value">${currentBid}</span>
           </div>
@@ -76,6 +101,13 @@ function AuctionCard({
         {isActive && (
           <div className="timer-section">
             <Timer endTime={auctionEndTime} onExpire={handleTimerExpire} />
+          </div>
+        )}
+
+        {/* Bid Status Feedback */}
+        {lastBidStatus && (
+          <div className={`bid-status-message ${lastBidStatus.status}`}>
+            {lastBidStatus.status === 'accepted' ? '✅' : '❌'} {lastBidStatus.message}
           </div>
         )}
 
