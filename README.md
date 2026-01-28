@@ -61,15 +61,27 @@ App runs on `http://localhost:3000`
 
 ### Docker
 
+**With Docker Compose (Recommended):**
+```bash
+docker-compose up --build
+```
+
+Services will be available at:
+- Frontend: http://localhost:3000
+- Backend: http://localhost:5000
+
+**Individual Docker Builds:**
 ```bash
 # Build and run backend
 docker build -t bidding-backend ./backend
-docker run -p 5000:5000 bidding-backend
+docker run -p 5000:5000 -e CORS_ORIGIN=http://localhost:3000 bidding-backend
 
 # Build and run frontend
 docker build -t bidding-frontend ./frontend
-docker run -p 3000:3000 bidding-frontend
+docker run -p 3000:3000 -e REACT_APP_API_URL=http://localhost:5000 bidding-frontend
 ```
+
+See [DOCKER.md](DOCKER.md) for detailed Docker deployment guide.
 
 ## 🏗️ Project Structure
 
@@ -169,15 +181,21 @@ The platform uses **atomic updates** on the Node.js event loop to ensure:
 
 ### Render.com
 1. Push to GitHub
-2. Connect repository to Render
-3. Create two services: backend (Node) and frontend (React)
-4. Set environment variables
-5. Deploy!
+2. Create backend Web Service
+   - Build: `cd backend && npm install`
+   - Start: `cd backend && npm start`
+   - Add environment variables
+3. Create frontend Web Service (or use Vercel)
+   - Build: `cd frontend && npm install && npm run build`
+   - Start: `cd frontend && npm start`
+4. Connect frontend to backend via environment variables
 
 ### Vercel (Frontend only)
 1. Import frontend folder to Vercel
-2. Set `REACT_APP_API_URL` environment variable
+2. Set `REACT_APP_API_URL` to your backend URL
 3. Deploy!
+
+See [DOCKER.md](DOCKER.md) for complete deployment instructions.
 
 ## 📝 Development Phases
 
