@@ -18,6 +18,7 @@ function Dashboard() {
   const [userBidding, setUserBidding] = useState(false);
   const [userBidStatus, setUserBidStatus] = useState({});
   const [isSynced, setIsSynced] = useState(false);
+  const [connectionError, setConnectionError] = useState(null);
 
   // Fetch items from backend on mount
   useEffect(() => {
@@ -131,12 +132,27 @@ function Dashboard() {
     socketService.subscribe('SERVER_TIME', handleServerTime);
     socketService.subscribe('ITEM_STATE', handleItemState);
 
+    // Handle connection errors
+    const handleConnectionError = (data) => {
+      setConnectionError(data.message);
+      setUserBidding(false);
+    };
+
+    const handleConnectionFailed = (data) => {
+      setConnectionError(data.message);
+    };
+
+    socketService.subscribe('CONNECTION_ERROR', handleConnectionError);
+    socketService.subscribe('CONNECTION_FAILED', handleConnectionFailed);
+
     return () => {
       socketService.unsubscribe('UPDATE_BID', handleUpdateBid);
       socketService.unsubscribe('BID_REJECTED', handleBidRejected);
       socketService.unsubscribe('BID_ACCEPTED', handleBidAccepted);
       socketService.unsubscribe('SERVER_TIME', handleServerTime);
       socketService.unsubscribe('ITEM_STATE', handleItemState);
+      socketService.unsubscribe('CONNECTION_ERROR', handleConnectionError);
+      socketService.unsubscribe('CONNECTION_FAILED', handleConnectionFailed);
     };
   }, []);
 
@@ -151,6 +167,10 @@ function Dashboard() {
 
   if (error) {
     return <div className="dashboard error">Error: {error}</div>;
+  }
+
+  if (connectionError) {
+    return <div className="dashboard error">Connection Error: {connectionError}</div>;
   }
 
   return (

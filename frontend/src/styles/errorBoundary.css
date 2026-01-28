@@ -1,0 +1,86 @@
+/* Error Boundary Styles */
+
+.error-boundary {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #ffebee 0%, #ffcdd2 100%);
+  padding: 20px;
+}
+
+.error-container {
+  background: white;
+  border-radius: 12px;
+  padding: 40px;
+  max-width: 600px;
+  box-shadow: 0 8px 32px rgba(244, 67, 54, 0.15);
+  text-align: center;
+}
+
+.error-container h1 {
+  color: #c62828;
+  margin: 0 0 16px 0;
+  font-size: 28px;
+}
+
+.error-message {
+  color: #666;
+  margin: 0 0 24px 0;
+  font-family: 'Courier New', monospace;
+  font-size: 14px;
+  background: #f5f5f5;
+  padding: 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+  text-align: left;
+}
+
+.error-details {
+  margin: 24px 0;
+  text-align: left;
+}
+
+.error-details summary {
+  cursor: pointer;
+  color: #1976d2;
+  font-weight: 600;
+  padding: 8px 0;
+  user-select: none;
+}
+
+.error-details summary:hover {
+  text-decoration: underline;
+}
+
+.error-details pre {
+  background: #f5f5f5;
+  padding: 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+  font-size: 12px;
+  color: #333;
+}
+
+.reset-button {
+  background: #1976d2;
+  color: white;
+  border: none;
+  padding: 12px 32px;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  margin-top: 16px;
+}
+
+.reset-button:hover {
+  background: #1565c0;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(25, 118, 210, 0.3);
+}
+
+.reset-button:active {
+  transform: translateY(0);
+}

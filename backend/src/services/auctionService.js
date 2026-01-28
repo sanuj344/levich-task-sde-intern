@@ -106,18 +106,29 @@ class AuctionService {
   /**
    * Place a bid with race condition protection
    * Uses simple mutex pattern to ensure atomic updates
+   * 
+   * Race Condition Protection:
+   * - Acquires lock before reading item state
+   * - Validates against current state while locked
+   * - Updates atomically while locked
+   * - Releases lock immediately after
+   * 
+   * This prevents the scenario where two clients place bids
+   * simultaneously and both see the same currentBid value, allowing
+   * both to think they won when only the first one should.
+   * 
    * @param {string} itemId
    * @param {number} bidAmount
    * @param {string} userId
    * @returns {Promise<{success: boolean, error?: string, bid?: Object}>}
    */
   async placeBid(itemId, bidAmount, userId) {
-    // Wait for any existing locks on this item
+    // Acquire lock - wait if another bid is being processed for this item
     while (this.bidLocks.get(itemId)) {
       await new Promise(resolve => setTimeout(resolve, 1));
     }
 
-    // Acquire lock
+    // Lock acquired - no other bids can be placed for this item
     this.bidLocks.set(itemId, true);
 
     try {
@@ -165,7 +176,7 @@ class AuctionService {
         }
       };
     } finally {
-      // Release lock
+      // Release lock - critical! Allows next bid to proceed
       this.bidLocks.delete(itemId);
     }
   }

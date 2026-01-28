@@ -5,6 +5,7 @@ import clientTimeService from './clientTimeService';
  * SocketService - Manages WebSocket communication with backend
  * Handles bid placement and real-time updates
  * Integrates with ClientTimeService for time sync
+ * Includes robust error handling and reconnection logic
  */
 
 class SocketService {
@@ -12,6 +13,8 @@ class SocketService {
     this.socket = null;
     this.listeners = {};
     this.timeSyncInterval = null;
+    this.reconnectAttempts = 0;
+    this.maxReconnectAttempts = 5;
   }
 
   /**
@@ -26,29 +29,45 @@ class SocketService {
           reconnection: true,
           reconnectionDelay: 1000,
           reconnectionDelayMax: 5000,
-          reconnectionAttempts: 5
+          reconnectionAttempts: this.maxReconnectAttempts
         });
 
         this.socket.on('connect', () => {
           console.log('✅ Connected to Socket.io server');
-          this.emit('REQUEST_ITEM_STATE'); // Request initial state
+          this.reconnectAttempts = 0;
+          this.emit('REQUEST_ITEM_STATE');
           resolve(this.socket);
         });
 
-        this.socket.on('disconnect', () => {
-          console.log('❌ Disconnected from Socket.io server');
+        this.socket.on('disconnect', (reason) => {
+          console.log('❌ Disconnected from Socket.io server:', reason);
           clientTimeService.reset();
           clearInterval(this.timeSyncInterval);
         });
 
+        this.socket.on('reconnect_attempt', () => {
+          this.reconnectAttempts++;
+          console.log(`🔄 Reconnection attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts}`);
+        });
+
+        this.socket.on('reconnect_failed', () => {
+          console.error('❌ Failed to reconnect after', this.maxReconnectAttempts, 'attempts');
+          this.triggerCallback('CONNECTION_FAILED', {
+            message: 'Unable to connect to server. Please refresh the page.'
+          });
+        });
+
         this.socket.on('connect_error', (error) => {
           console.error('Socket connection error:', error);
-          reject(error);
+          this.triggerCallback('CONNECTION_ERROR', {
+            message: error.message || 'Connection error occurred'
+          });
         });
 
         // Setup default listeners
         this.setupListeners();
       } catch (error) {
+        console.error('Error creating socket connection:', error);
         reject(error);
       }
     });
@@ -61,38 +80,62 @@ class SocketService {
   setupListeners() {
     // Server time sync - Sent on connection and periodically
     this.socket.on('SERVER_TIME', (data) => {
-      clientTimeService.syncWithServer(data.timestamp);
-      this.triggerCallback('SERVER_TIME', data);
+      try {
+        clientTimeService.syncWithServer(data.timestamp);
+        this.triggerCallback('SERVER_TIME', data);
+      } catch (error) {
+        console.error('Error handling SERVER_TIME:', error);
+      }
     });
 
     // Bid updates from other clients
     this.socket.on('UPDATE_BID', (data) => {
-      console.log('📢 Bid update:', data);
-      this.triggerCallback('UPDATE_BID', data);
+      try {
+        console.log('📢 Bid update:', data);
+        this.triggerCallback('UPDATE_BID', data);
+      } catch (error) {
+        console.error('Error handling UPDATE_BID:', error);
+      }
     });
 
     // Bid rejected
     this.socket.on('BID_REJECTED', (data) => {
-      console.log('❌ Bid rejected:', data);
-      this.triggerCallback('BID_REJECTED', data);
+      try {
+        console.log('❌ Bid rejected:', data);
+        this.triggerCallback('BID_REJECTED', data);
+      } catch (error) {
+        console.error('Error handling BID_REJECTED:', error);
+      }
     });
 
     // Bid accepted
     this.socket.on('BID_ACCEPTED', (data) => {
-      console.log('✅ Bid accepted:', data);
-      this.triggerCallback('BID_ACCEPTED', data);
+      try {
+        console.log('✅ Bid accepted:', data);
+        this.triggerCallback('BID_ACCEPTED', data);
+      } catch (error) {
+        console.error('Error handling BID_ACCEPTED:', error);
+      }
     });
 
     // Item state update
     this.socket.on('ITEM_STATE', (data) => {
-      console.log('📦 Item state:', data);
-      this.triggerCallback('ITEM_STATE', data);
+      try {
+        console.log('📦 Item state:', data);
+        this.triggerCallback('ITEM_STATE', data);
+      } catch (error) {
+        console.error('Error handling ITEM_STATE:', error);
+      }
     });
 
     // Error handling
     this.socket.on('BID_ERROR', (data) => {
-      console.error('Bid error:', data);
-      this.triggerCallback('BID_ERROR', data);
+      try {
+        console.error('Bid error:', data);
+        this.triggerCallback('BID_ERROR', data);
+      } catch (error) {
+        console.error('Error handling BID_ERROR:', error);
+      }
     });
   }
 
@@ -106,6 +149,9 @@ class SocketService {
       this.listeners[event] = [];
     }
     this.listeners[event].push(callback);
+
+    // Return unsubscribe function
+    return () => this.unsubscribe(event, callback);
   }
 
   /**
@@ -141,9 +187,10 @@ class SocketService {
   emit(event, data) {
     if (!this.socket) {
       console.error('Socket not connected');
-      return;
+      return false;
     }
     this.socket.emit(event, data);
+    return true;
   }
 
   /**
@@ -153,11 +200,20 @@ class SocketService {
    * @param {string} userId
    */
   placeBid(itemId, bidAmount, userId) {
+    if (!this.socket?.connected) {
+      console.error('Cannot place bid: socket not connected');
+      this.triggerCallback('CONNECTION_ERROR', {
+        message: 'Not connected to server'
+      });
+      return false;
+    }
+
     this.emit('BID_PLACED', {
       itemId,
       bidAmount,
       userId
     });
+    return true;
   }
 
   /**
